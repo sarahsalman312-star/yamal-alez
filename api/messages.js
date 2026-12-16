@@ -15,27 +15,44 @@ export default async function handler(req, res) {
     if (req.method === "GET") {
       const response = await fetch(`${url}/lrange/yamal_messages/0/-1`, { headers });
       const data = await response.json();
-      const messages = (data.result || []).map((item) =>
-        typeof item === "string" ? JSON.parse(item) : item
-      );
-      return res.status(200).json({ total: messages.length, messages });
+      const messages = (data.result || []).map((item) => {
+        const parsed = typeof item === "string" ? JSON.parse(item) : item;
+        const name = parsed.name || parsed.sender || parsed.author || "زائرة";
+        const role = parsed.role || parsed.title || parsed.category || parsed.type || "طالبة";
+        const message = parsed.message || parsed.text || parsed.content || "";
+        return {
+          id: parsed.id || Date.now().toString(),
+          name,
+          role,
+          title: role,
+          category: role,
+          message,
+          text: message,
+          content: message,
+        };
+      });
+      return res.status(200).json({ messages });
     }
 
     if (req.method === "POST") {
       const body = typeof req.body === "string" ? JSON.parse(req.body) : req.body;
-      const name = (body.name || body.author || "زائر").toString().trim().slice(0, 60);
-      const text = (body.message || body.text || body.content || "").toString().trim().slice(0, 500);
+      const name = (body.name || body.sender || body.author || "زائرة").toString().trim().slice(0, 60);
+      const role = (body.role || body.title || body.category || body.type || "طالبة").toString().trim().slice(0, 40);
+      const message = (body.message || body.text || body.content || "").toString().trim().slice(0, 500);
 
-      if (!text) {
+      if (!message) {
         return res.status(400).json({ error: "Message is required" });
       }
 
       const entry = {
         id: Date.now().toString(),
         name,
-        message: text,
-        text,
-        createdAt: new Date().toISOString(),
+        role,
+        title: role,
+        category: role,
+        message,
+        text: message,
+        content: message,
       };
 
       await fetch(`${url}/lpush/yamal_messages`, {
@@ -44,7 +61,7 @@ export default async function handler(req, res) {
         body: JSON.stringify([JSON.stringify(entry)]),
       });
 
-      return res.status(201).json({ ok: true, entry });
+      return res.status(201).json({ ok: true, message: entry, entry });
     }
 
     return res.status(405).json({ error: "Method not allowed" });
